@@ -436,7 +436,8 @@ public class BlenderBlockEntity extends BaseContainerBlockEntity implements Bake
     }
 
     private boolean theSameRecipe(){
-        if (cacheRecipeId == null){
+        // 避免空值或空字符串缓存键触发无效查询
+        if (cacheRecipeId == null || cacheRecipeId.isEmpty()){
             return false;
         }
         for (int i = 0; i < cacheInventory.getSlots(); i++) {
@@ -447,8 +448,23 @@ public class BlenderBlockEntity extends BaseContainerBlockEntity implements Bake
         return true;
     }
 
+    /**
+     * 解析缓存的配方 ID；当旧存档不含命名空间分隔符时回退到本模组命名空间。
+     */
+    @Nullable
+    static ResourceLocation parseCachedRecipeId(@Nullable String cachedId) {
+        if (cachedId == null || cachedId.isEmpty()) {
+            return null;
+        }
+        if (cachedId.contains(":")) {
+            return ResourceLocation.tryParse(cachedId);
+        }
+        return ResourceLocation.tryBuild(BakeriesMod.MODID, cachedId);
+    }
+
     private void saveRecipe(BlenderRecipe blenderRecipe){
-        cacheRecipeId = blenderRecipe.getId().getPath();
+        // 保存包含完整命名空间的配方 ID，兼容第三方数据包配方
+        cacheRecipeId = blenderRecipe.getId().toString();
         for (int i = 0; i < 9; i++) {
             cacheInventory.setStackInSlot(i,inventory.getStackInSlot(i).copy());
         }
