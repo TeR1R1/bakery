@@ -67,15 +67,18 @@ public class CustomCakeBlockEntity extends BlockEntity {
         this.partId = pTag.getString("PartId");
 
         int[] intArray0 = pTag.getIntArray("YRot");
-        this.yRot = new float[intArray0.length];
-        for (int i = 0; i < intArray0.length; i++) {
+        this.yRot = new float[]{0, 0, 0, 0};
+        for (int i = 0; i < Math.min(this.yRot.length, intArray0.length); i++) {
             this.yRot[i] = Float.intBitsToFloat(intArray0[i]);
         }
 
-        this.partUse = pTag.getByteArray("PartUse");
+        byte[] loadedPartUse = pTag.getByteArray("PartUse");
+        this.partUse = new byte[]{0, 0, 0, 0};
+        System.arraycopy(loadedPartUse, 0, this.partUse, 0, Math.min(this.partUse.length, loadedPartUse.length));
 
         this.hunger = pTag.getInt("Hunger");
-        this.saturation = pTag.getInt("Saturation");
+        // 按浮点数读取饱和度，修复原先按 getInt 读取导致的精度截断
+        this.saturation = pTag.getFloat("Saturation");
 
         effects.clear();
         if (pTag.contains("Effects", Tag.TAG_LIST)) {

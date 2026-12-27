@@ -60,7 +60,10 @@ public class GlassDrinkCupBlockEntity extends BlockEntity {
 
     @Override
     public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
-        load(pkt.getTag());
+        CompoundTag tag = pkt.getTag();
+        if (tag != null) {
+            load(tag);
+        }
     }
 
     public ItemStackHandler getInventory() {
@@ -90,7 +93,9 @@ public class GlassDrinkCupBlockEntity extends BlockEntity {
         }
         forcedRefresh();
         setChanged();
-        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        }
     }
 
     public void forcedRefresh(){
@@ -105,6 +110,10 @@ public class GlassDrinkCupBlockEntity extends BlockEntity {
     public void removeItems(){
         for (int i = 0; i < inventory.getSlots(); i++) {
             inventory.setStackInSlot(i,ItemStack.EMPTY);
+        }
+        setChanged();
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
     }
 

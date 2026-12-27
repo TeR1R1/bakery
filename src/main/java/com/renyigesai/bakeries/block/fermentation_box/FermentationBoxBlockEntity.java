@@ -45,6 +45,14 @@ public class FermentationBoxBlockEntity extends BaseContainerBlockEntity {
         protected int getStackLimit(int slot, @NotNull ItemStack stack) {
             return 1;
         }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            // 仅在服务端槽位变动时同步客户端渲染与进度
+            if (level != null && !level.isClientSide) {
+                updateBlock();
+            }
+        }
     };
 
     private static final int[] SLOTS_FOR_DOWN = new int[]{0,1,2,3,4,5};
@@ -116,9 +124,9 @@ public class FermentationBoxBlockEntity extends BaseContainerBlockEntity {
 
     @Override
     public void setItem(int pSlot, ItemStack pStack) {
-        this.items.setStackInSlot(pSlot,pStack);
+        this.items.setStackInSlot(pSlot, pStack);
         this.fermentationTime[pSlot] = 0;
-        setChanged();
+        updateBlock();
     }
 
     public int getTemperature() {
@@ -130,18 +138,19 @@ public class FermentationBoxBlockEntity extends BaseContainerBlockEntity {
     }
 
     public void addFermentationMaxTime(FermentationBoxBlockEntity box, int amount) {
-        updateBlock();
-        box.fermentationMaxTime = Math.min(Math.max(fermentationMaxTime + amount, 0), 1200);
+        // 先更新目标发酵时间再同步至客户端，避免发送旧值
+        box.fermentationMaxTime = Math.min(Math.max(box.fermentationMaxTime + amount, 0), 1200);
+        box.updateBlock();
     }
 
-    public void subFermentationMaxTime(FermentationBoxBlockEntity box,int amount) {
-        updateBlock();
-        box.fermentationMaxTime = Math.min(Math.max(fermentationMaxTime - amount, 0),1200);
+    public void subFermentationMaxTime(FermentationBoxBlockEntity box, int amount) {
+        box.fermentationMaxTime = Math.min(Math.max(box.fermentationMaxTime - amount, 0), 1200);
+        box.updateBlock();
     }
 
-    public void setFermentationMaxTime(FermentationBoxBlockEntity box,int fermentationMaxTime) {
-        updateBlock();
+    public void setFermentationMaxTime(FermentationBoxBlockEntity box, int fermentationMaxTime) {
         box.fermentationMaxTime = fermentationMaxTime;
+        box.updateBlock();
     }
 
     public int getPerfectTime() {
@@ -183,7 +192,9 @@ public class FermentationBoxBlockEntity extends BaseContainerBlockEntity {
         }
         BlockState state = level.getBlockState(worldPosition);
         setChanged(level, worldPosition, state);
-        level.sendBlockUpdated(worldPosition, state, state, 3);
+        if (!level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, state, state, 3);
+        }
     }
 
     public boolean stillValid(Player player) {
@@ -212,7 +223,10 @@ public class FermentationBoxBlockEntity extends BaseContainerBlockEntity {
 
     @Override
     public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
-        load(pkt.getTag());
+        CompoundTag tag = pkt.getTag();
+        if (tag != null) {
+            load(tag);
+        }
     }
 
     @Override
@@ -340,7 +354,7 @@ public class FermentationBoxBlockEntity extends BaseContainerBlockEntity {
                 if (time < fermentation.fermentationMaxTime){
                     fermentation.fermentationTime[i] ++;
                 }else {
-                    ItemStack resultItem = currentRecipe.get().getResultItem(null);
+                    ItemStack resultItem = currentRecipe.get().getResultItem(null).copy();
                     boolean isPerfect = fermentation.isPerfectFermentation(fermentation);
                     boolean isFermentationItem = resultItem.getItem() instanceof IFermentationItem;
                     if (isPerfect && isFermentationItem){
@@ -365,9 +379,12 @@ public class FermentationBoxBlockEntity extends BaseContainerBlockEntity {
         }
     }
 
-    public void setNowPerfectTime(Level pLevel, BlockPos pPos,FermentationBoxBlockEntity fermentation){
-        fermentation.setTemperature(getNowTemperature(pLevel,pPos));
+    public void setNowPerfectTime(Level pLevel, BlockPos pPos, FermentationBoxBlockEntity fermentation) {
+        fermentation.setTemperature(getNowTemperature(pLevel, pPos));
         fermentation.setPerfectTime(getNowPerfectTime(fermentation.getTemperature()));
+        if (!pLevel.isClientSide) {
+            fermentation.updateBlock();
+        }
     }
 
     public int getNowTemperature(Level pLevel, BlockPos pPos){

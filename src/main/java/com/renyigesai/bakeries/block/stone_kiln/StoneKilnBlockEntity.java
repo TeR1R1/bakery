@@ -130,7 +130,9 @@ public class StoneKilnBlockEntity extends BlockEntity {
             this.size = 0f;
             initialize();
             this.setChanged();
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            if (level != null && !level.isClientSide) {
+                level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            }
             return true;
         }else {
             return false;
@@ -151,6 +153,7 @@ public class StoneKilnBlockEntity extends BlockEntity {
         tag.putIntArray("TurnOver", new int[]{turnOver,maxTurnOver});
         tag.putBoolean("IsTurnOver", isTurnOver);
         tag.putFloat("Size", size);
+        tag.putInt("NextStage", nextStage);
 
         return tag;
     }
@@ -162,20 +165,37 @@ public class StoneKilnBlockEntity extends BlockEntity {
             inventory.deserializeNBT(tag.getCompound("Inventory"));
         }
 
+        // 读取数组前校验长度，防止缺失或残缺 NBT 引发数组越界
         int[] cookingTimes = tag.getIntArray("CookingTime");
-        cookingTime = cookingTimes[0];
-        maxCookingTime = cookingTimes[1];
+        if (cookingTimes.length >= 2) {
+            cookingTime = cookingTimes[0];
+            maxCookingTime = cookingTimes[1];
+        } else {
+            cookingTime = 0;
+            maxCookingTime = 0;
+        }
 
         int[] stageCookingTimes = tag.getIntArray("StageCookingTime");
-        stageCookingTime = stageCookingTimes[0];
-        maxStageCookingTime = stageCookingTimes[1];
+        if (stageCookingTimes.length >= 2) {
+            stageCookingTime = stageCookingTimes[0];
+            maxStageCookingTime = stageCookingTimes[1];
+        } else {
+            stageCookingTime = 0;
+            maxStageCookingTime = 0;
+        }
 
         int[] turnOvers = tag.getIntArray("TurnOver");
-        turnOver = turnOvers[0];
-        maxTurnOver = turnOvers[1];
+        if (turnOvers.length >= 2) {
+            turnOver = turnOvers[0];
+            maxTurnOver = turnOvers[1];
+        } else {
+            turnOver = 0;
+            maxTurnOver = 0;
+        }
 
         isTurnOver = tag.getBoolean("IsTurnOver");
         size = tag.getFloat("Size");
+        nextStage = tag.getInt("NextStage");
     }
 
     @Override
@@ -187,6 +207,7 @@ public class StoneKilnBlockEntity extends BlockEntity {
         tag.putIntArray("TurnOver",new int[]{turnOver,maxTurnOver});
         tag.putBoolean("IsTurnOver", isTurnOver);
         tag.putFloat("Size", size);
+        tag.putInt("NextStage", nextStage);
     }
 
     public void initialize(){
@@ -255,7 +276,14 @@ public class StoneKilnBlockEntity extends BlockEntity {
         this.turnOver ++;
         this.progress = 0.0f;
         this.isTurnOver = false;
-        this.level.blockEvent(worldPosition,this.getBlockState().getBlock(), 1,0);
+        this.setChanged();
+        if (this.level != null) {
+            if (!this.level.isClientSide) {
+                BlockState state = this.getBlockState();
+                this.level.sendBlockUpdated(this.worldPosition, state, state, 3);
+            }
+            this.level.blockEvent(worldPosition, this.getBlockState().getBlock(), 1, 0);
+        }
     }
 
     public Optional<SmokingRecipe> getSmokerRecipe() {

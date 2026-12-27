@@ -80,7 +80,7 @@ public class OvenMenu extends AbstractContainerMenu implements Supplier<Map<Inte
             ItemStack stackInSlot = slot.getItem();
             originalStack = stackInSlot.copy();
             if (slotIndex < 6) {
-                if (!this.moveItemStackTo(stackInSlot, 6, 39, false)) { // 尝试移到玩家背包（36槽）
+                if (!this.moveItemStackTo(stackInSlot, 6, 42, false)) { // 尝试移到玩家背包（36槽：6~41）
                     return ItemStack.EMPTY;
                 }
             }
@@ -113,15 +113,19 @@ public class OvenMenu extends AbstractContainerMenu implements Supplier<Map<Inte
 
     @Override
     public boolean stillValid(@NotNull Player player) {
-        if (this.bound) {
-            if (this.boundItemMatcher != null)
-                return this.boundItemMatcher.get();
-            else if (this.boundBlockEntity != null)
-                return AbstractContainerMenu.stillValid(this.access, player, this.boundBlockEntity.getBlockState().getBlock());
-            else if (this.boundEntity != null)
-                return this.boundEntity.isAlive();
+        if (this.boundItemMatcher != null) {
+            return this.boundItemMatcher.get();
         }
-        return true;
+        if (this.boundBlockEntity instanceof OvenBlockEntity oven) {
+            return oven.stillValid(player);
+        }
+        if (this.boundBlockEntity != null) {
+            return AbstractContainerMenu.stillValid(this.access, player, this.boundBlockEntity.getBlockState().getBlock());
+        }
+        if (this.boundEntity != null) {
+            return this.boundEntity.isAlive();
+        }
+        return false;
     }
     public void slotsChanged(@NotNull Container pInventory) {
         this.access.execute((level, blockPos) -> {
@@ -137,6 +141,8 @@ public class OvenMenu extends AbstractContainerMenu implements Supplier<Map<Inte
     @Override
     public void removed(Player pPlayer) {
         super.removed(pPlayer);
-        boundBlockEntity.getLevel().blockEvent(boundBlockEntity.getBlockPos(),boundBlockEntity.getBlockState().getBlock(), 0,1);
+        if (boundBlockEntity != null && boundBlockEntity.getLevel() != null) {
+            boundBlockEntity.getLevel().blockEvent(boundBlockEntity.getBlockPos(), boundBlockEntity.getBlockState().getBlock(), 0, 1);
+        }
     }
 }

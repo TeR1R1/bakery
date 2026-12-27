@@ -196,8 +196,11 @@ public class PizzaFlatbreadBlockEntity extends BlockEntity {
         if (tag.contains("Inventory")) {
             inventory.deserializeNBT(tag.getCompound("Inventory"));
         }
+        // 统一使用 Cheeses 键名，同时兼容旧存档中的 Cheese 键名
         if (tag.contains("Cheeses")) {
             cheeses.deserializeNBT(tag.getCompound("Cheeses"));
+        } else if (tag.contains("Cheese")) {
+            cheeses.deserializeNBT(tag.getCompound("Cheese"));
         }
     }
 
@@ -205,7 +208,7 @@ public class PizzaFlatbreadBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         tag.put("Inventory", inventory.serializeNBT());
-        tag.put("Cheese", cheeses.serializeNBT());
+        tag.put("Cheeses", cheeses.serializeNBT());
     }
 
     public Optional<PizzaRecipe> getCurrentRecipe() {
