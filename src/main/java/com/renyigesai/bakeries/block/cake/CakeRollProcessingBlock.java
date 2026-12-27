@@ -1,6 +1,7 @@
 package com.renyigesai.bakeries.block.cake;
 
 import com.renyigesai.bakeries.api.block.BCakeBlock;
+import com.renyigesai.bakeries.init.BakeriesItemTag;
 import com.renyigesai.bakeries.init.BakeriesItems;
 import com.renyigesai.bakeries.item.CakeRollItem;
 import com.renyigesai.bakeries.util.ItemUtils;
@@ -33,6 +34,7 @@ import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 public class CakeRollProcessingBlock extends BaseEntityBlock {
+    private static final VoxelShape SHAPE = box(3.0, 0.0, 3.0, 13.0, 3.0, 13.0);
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty ROLL = BooleanProperty.create("roll");
     public CakeRollProcessingBlock() {
@@ -42,7 +44,7 @@ public class CakeRollProcessingBlock extends BaseEntityBlock {
 
     @Override
     public VoxelShape getShape(BlockState pState, BlockGetter pLevel, BlockPos pPos, CollisionContext pContext) {
-        return box(3.0, 0.0, 3.0, 13.0, 3.0, 13.0);
+        return SHAPE;
     }
 
     @Override
@@ -65,7 +67,7 @@ public class CakeRollProcessingBlock extends BaseEntityBlock {
         boolean flag;
         BlockEntity blockEntity = pLevel.getBlockEntity(pPos);
         if (blockEntity instanceof CakeRollProcessingBlockEntity cake){
-            flag = (!hand.is(ItemTags.create(new ResourceLocation("bakeries","not_cake_roll_ingredients"))) && hand.getItem().isEdible() && !(hand.getItem() instanceof BlockItem) && !hand.hasCraftingRemainingItem() && !hand.is(BakeriesItems.CAKE_ROLL.get()));
+            flag = (!hand.is(BakeriesItemTag.NOT_CAKE_ROLL_INGREDIENTS) && hand.getItem().isEdible() && !(hand.getItem() instanceof BlockItem) && !hand.hasCraftingRemainingItem() && !hand.is(BakeriesItems.CAKE_ROLL.get()));
             if (flag){
                 // 仅存入单个食材副本，避免手持整组物品时在库存内记录整组数量导致破坏刷物
                 boolean trigger = cake.addItem(hand.copyWithCount(1));
