@@ -165,7 +165,7 @@ public class StoneKilnBlockEntity extends BlockEntity {
             inventory.deserializeNBT(tag.getCompound("Inventory"));
         }
 
-        // 读取数组前校验长度，防止缺失或残缺 NBT 引发数组越界
+        // 读取数组前校验长度至少为 2，缺键或截断 NBT 时回退为默认值 0
         int[] cookingTimes = tag.getIntArray("CookingTime");
         if (cookingTimes.length >= 2) {
             cookingTime = cookingTimes[0];

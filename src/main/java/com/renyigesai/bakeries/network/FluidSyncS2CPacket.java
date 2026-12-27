@@ -1,7 +1,6 @@
 package com.renyigesai.bakeries.network;
 
-import com.renyigesai.bakeries.block.baysalt_frame.BaysaltFrameBlockEntity;
-import net.minecraft.client.Minecraft;
+import com.renyigesai.bakeries.client.ClientPacketHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.api.distmarker.Dist;
@@ -33,13 +32,8 @@ public class FluidSyncS2CPacket {
 
     public void handle(Supplier<NetworkEvent.Context> supplier) {
         NetworkEvent.Context context = supplier.get();
-        context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
-            // 确保仅在客户端且世界已加载时更新流体储罐
-            if (Minecraft.getInstance().level != null &&
-                    Minecraft.getInstance().level.getBlockEntity(pos) instanceof BaysaltFrameBlockEntity blockEntity) {
-                blockEntity.setFluid(this.fluidStack);
-            }
-        }));
+        context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                () -> () -> ClientPacketHandlers.handleFluidSync(this.pos, this.fluidStack)));
         context.setPacketHandled(true);
     }
 }

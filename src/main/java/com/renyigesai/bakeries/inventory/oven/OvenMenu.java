@@ -113,17 +113,9 @@ public class OvenMenu extends AbstractContainerMenu implements Supplier<Map<Inte
 
     @Override
     public boolean stillValid(@NotNull Player player) {
-        if (this.boundItemMatcher != null) {
-            return this.boundItemMatcher.get();
-        }
+        // 校验绑定的烤炉方块实体仍存在且玩家处于合法交互距离内
         if (this.boundBlockEntity instanceof OvenBlockEntity oven) {
             return oven.stillValid(player);
-        }
-        if (this.boundBlockEntity != null) {
-            return AbstractContainerMenu.stillValid(this.access, player, this.boundBlockEntity.getBlockState().getBlock());
-        }
-        if (this.boundEntity != null) {
-            return this.boundEntity.isAlive();
         }
         return false;
     }

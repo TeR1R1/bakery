@@ -325,23 +325,27 @@ public class OvenBlockEntity extends BaseContainerBlockEntity implements Worldly
         boolean isLit = pOvenBlockEntity.cooking_times[0] > 0 || pOvenBlockEntity.cooking_times[1] > 0 || pOvenBlockEntity.cooking_times[2] > 0 || pOvenBlockEntity.cooking_times[3] > 0 || pOvenBlockEntity.cooking_times[4] > 0 || pOvenBlockEntity.cooking_times[5] > 0;
         world.setBlock(pos, pOvenBlockEntity.getBlockState().setValue(OvenBlock.LIT, isLit), 3);
     }
+    /** 烤炉允许设置的最低与最高温度 */
+    public static final int MIN_TEMPERATURE = 0;
+    public static final int MAX_TEMPERATURE = 500;
+
     public int getTemperature(OvenBlockEntity ovenBlockEntity) {
         return ovenBlockEntity.temperature;
     }
 
     public void setTemperature(OvenBlockEntity ovenBlockEntity, int temperature) {
-        // 先更新温度再向客户端同步，避免发送旧值
-        ovenBlockEntity.temperature = Math.min(Math.max(temperature, 0), 500);
+        // 先更新温度字段再标记脏数据并同步区块，避免客户端收到旧温度
+        ovenBlockEntity.temperature = Math.min(Math.max(temperature, MIN_TEMPERATURE), MAX_TEMPERATURE);
         updateBlock(ovenBlockEntity);
     }
 
     public void addTemperature(OvenBlockEntity ovenBlockEntity, int temperature) {
-        ovenBlockEntity.temperature = Math.min(Math.max(this.getTemperature(ovenBlockEntity) + temperature, 0), 500);
+        ovenBlockEntity.temperature = Math.min(Math.max(this.getTemperature(ovenBlockEntity) + temperature, MIN_TEMPERATURE), MAX_TEMPERATURE);
         updateBlock(ovenBlockEntity);
     }
 
     public void subTemperature(OvenBlockEntity ovenBlockEntity, int temperature) {
-        ovenBlockEntity.temperature = Math.min(Math.max(this.getTemperature(ovenBlockEntity) - temperature, 0), 500);
+        ovenBlockEntity.temperature = Math.min(Math.max(this.getTemperature(ovenBlockEntity) - temperature, MIN_TEMPERATURE), MAX_TEMPERATURE);
         updateBlock(ovenBlockEntity);
     }
 
