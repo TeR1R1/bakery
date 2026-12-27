@@ -27,11 +27,39 @@ import net.minecraftforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class CustomCakeRenderer implements BlockEntityRenderer<CustomCakeBlockEntity> {
 
+    private static final int MAX_PART_MODEL_CACHE_SIZE = 512;
+    // 缓存蛋糕部件 ID 到模型资源路径的映射，避免每帧重复构造 ResourceLocation
+    private static final Map<String, ResourceLocation> PART_MODEL_ID_CACHE = new ConcurrentHashMap<>();
+    // 复用线程局部 RandomSource，避免每帧为每个蛋糕部件新建随机源实例
+    private static final ThreadLocal<RandomSource> RENDER_RANDOM = ThreadLocal.withInitial(RandomSource::create);
+
     public CustomCakeRenderer(BlockEntityRendererProvider.Context context) {
 
+    }
+
+    /**
+     * 在客户端资源包重载或模型重新烘焙完成后清空部件模型路径缓存。
+     */
+    public static void clearCache() {
+        PART_MODEL_ID_CACHE.clear();
+    }
+
+    private static ResourceLocation getPartModelId(String partId) {
+        ResourceLocation cached = PART_MODEL_ID_CACHE.get(partId);
+        if (cached != null) {
+            return cached;
+        }
+        ResourceLocation resourceLocation = new ResourceLocation(partId);
+        ResourceLocation modelId = new ResourceLocation(resourceLocation.getNamespace(), "cake_part/" + resourceLocation.getPath());
+        if (PART_MODEL_ID_CACHE.size() < MAX_PART_MODEL_CACHE_SIZE) {
+            PART_MODEL_ID_CACHE.putIfAbsent(partId, modelId);
+        }
+        return modelId;
     }
 
     @Override
@@ -57,8 +85,7 @@ public class CustomCakeRenderer implements BlockEntityRenderer<CustomCakeBlockEn
         }
 
         for (String id : partIds) {
-            ResourceLocation resourceLocation = new ResourceLocation(id);
-            ResourceLocation modelId = new ResourceLocation(resourceLocation.getNamespace(), "cake_part/" + resourceLocation.getPath());
+            ResourceLocation modelId = getPartModelId(id);
             BakedModel model = Minecraft.getInstance().getModelManager().getModel(modelId);
             poseStack.pushPose();
             poseStack.translate(0.5, 0.0, 0.5);
@@ -90,7 +117,8 @@ public class CustomCakeRenderer implements BlockEntityRenderer<CustomCakeBlockEn
     }
 
     private static void renderModel(Level level, BlockState state, BlockPos pos, BakedModel model, PoseStack poseStack, MultiBufferSource buffer, int packedLight, int packedOverlay) {
-        RandomSource rand = RandomSource.create(42L);
+        RandomSource rand = RENDER_RANDOM.get();
+        rand.setSeed(42L);
         ModelData data = ModelData.EMPTY;
 
         ModelBlockRenderer renderer = Minecraft.getInstance().getBlockRenderer().getModelRenderer();
@@ -98,7 +126,8 @@ public class CustomCakeRenderer implements BlockEntityRenderer<CustomCakeBlockEn
         for (RenderType renderType : model.getRenderTypes(state, rand, data)) {
             VertexConsumer consumer = buffer.getBuffer(renderType);
 
-            renderer.tesselateWithAO(level,model,state,pos,poseStack,consumer,true,RandomSource.create(),42L,packedOverlay,data,renderType);
+            rand.setSeed(42L);
+            renderer.tesselateWithAO(level, model, state, pos, poseStack, consumer, true, rand, 42L, packedOverlay, data, renderType);
         }
     }
 }
