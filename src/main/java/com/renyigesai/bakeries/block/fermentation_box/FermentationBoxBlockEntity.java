@@ -358,7 +358,8 @@ public class FermentationBoxBlockEntity extends BaseContainerBlockEntity {
     }
 
     private void refreshTemperature(Level pLevel, BlockPos pPos,FermentationBoxBlockEntity fermentation){
-        if (level != null && level.getDayTime() == 23999) {
+        // 对游戏日时间按 24000 tick 取模，确保第 2 天及之后每日正常刷新温度
+        if (level != null && level.getDayTime() % 24000L == 23999L) {
             BakeriesMod.refreshFloatingTemperature();
             fermentation.setNowPerfectTime(pLevel, pPos, fermentation);
             updateBlock();

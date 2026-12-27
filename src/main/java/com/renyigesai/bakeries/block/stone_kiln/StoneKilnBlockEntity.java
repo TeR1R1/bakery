@@ -163,19 +163,25 @@ public class StoneKilnBlockEntity extends BlockEntity {
         }
 
         int[] cookingTimes = tag.getIntArray("CookingTime");
-        cookingTime = cookingTimes[0];
-        maxCookingTime = cookingTimes[1];
+        cookingTime = cookingTimes.length > 0 ? cookingTimes[0] : 0;
+        maxCookingTime = cookingTimes.length > 1 ? cookingTimes[1] : 0;
 
         int[] stageCookingTimes = tag.getIntArray("StageCookingTime");
-        stageCookingTime = stageCookingTimes[0];
-        maxStageCookingTime = stageCookingTimes[1];
+        stageCookingTime = stageCookingTimes.length > 0 ? stageCookingTimes[0] : 0;
+        maxStageCookingTime = stageCookingTimes.length > 1 ? stageCookingTimes[1] : 0;
 
         int[] turnOvers = tag.getIntArray("TurnOver");
-        turnOver = turnOvers[0];
-        maxTurnOver = turnOvers[1];
+        turnOver = turnOvers.length > 0 ? turnOvers[0] : 0;
+        maxTurnOver = turnOvers.length > 1 ? turnOvers[1] : 0;
 
         isTurnOver = tag.getBoolean("IsTurnOver");
         size = tag.getFloat("Size");
+        if (tag.contains("NextStage")) {
+            nextStage = tag.getInt("NextStage");
+        } else {
+            // 兼容旧存档缺失 NextStage 键的情况，按翻面状态推导恢复
+            nextStage = isTurnOver ? turnOver + 1 : turnOver;
+        }
     }
 
     @Override
@@ -187,6 +193,7 @@ public class StoneKilnBlockEntity extends BlockEntity {
         tag.putIntArray("TurnOver",new int[]{turnOver,maxTurnOver});
         tag.putBoolean("IsTurnOver", isTurnOver);
         tag.putFloat("Size", size);
+        tag.putInt("NextStage", nextStage);
     }
 
     public void initialize(){
