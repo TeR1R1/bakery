@@ -32,7 +32,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 @OnlyIn(Dist.CLIENT)
 public class OvenScreen extends AbstractContainerScreen<OvenMenu> {
-    private final static HashMap<String, Object> guistate = OvenMenu.guistate;
     private final static HashMap<String, String> textstate = new HashMap<>();
     private final BlockEntity boundBlockEntity;
     private final int x, y, z;
@@ -99,10 +98,12 @@ public class OvenScreen extends AbstractContainerScreen<OvenMenu> {
     public boolean mouseScrolled(double pMouseX, double pMouseY, double pDelta) {
         int x = this.leftPos;
         int y = this.topPos;
-        if (pMouseX >= x + 125 && pMouseX <= x + 132 && pMouseY >= y + 20 && pMouseY <= y + 666){
-            boolean flag = pDelta == 1.0;
+        // 对齐温度提示热区并按滚轮正负方向判断，避免触控板微滚误判
+        if (pDelta != 0 && pMouseX >= x + 125 && pMouseX <= x + 132 && pMouseY >= y + 20 && pMouseY <= y + 66) {
+            boolean flag = pDelta > 0;
             Messages.sendToServer(new OvenButtonMessage(flag ? OvenButtonMessage.ADD : OvenButtonMessage.SUBTRACT, this.x, this.y, this.z, Screen.hasShiftDown() ? 1 : 10, textstate));
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT, 2.0F));
+            return true;
         }
         return super.mouseScrolled(pMouseX, pMouseY, pDelta);
     }
@@ -133,7 +134,6 @@ public class OvenScreen extends AbstractContainerScreen<OvenMenu> {
                 Messages.sendToServer(new OvenButtonMessage(OvenButtonMessage.ADD, x, y, z, 1, textstate));
             }
         });
-        guistate.put("button:imagebutton_add", imagebutton_add);
         this.addRenderableWidget(imagebutton_add);
 
         ImageButton imagebutton_sub = new ImageButton(this.leftPos + 130, this.topPos + 69, 5, 6, 5, 166, 6, TEXTURE, 256, 256, e -> {
@@ -142,7 +142,6 @@ public class OvenScreen extends AbstractContainerScreen<OvenMenu> {
                 Messages.sendToServer(new OvenButtonMessage(OvenButtonMessage.SUBTRACT, x, y, z,1, textstate));
             }
         });
-        guistate.put("button:imagebutton_sub", imagebutton_sub);
         this.addRenderableWidget(imagebutton_sub);
 
         for (int i = 0; i < 3; i++) {
