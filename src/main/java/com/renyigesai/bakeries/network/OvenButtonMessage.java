@@ -1,7 +1,6 @@
 package com.renyigesai.bakeries.network;
 
 import com.renyigesai.bakeries.block.oven.OvenBlockEntity;
-import com.renyigesai.bakeries.inventory.oven.OvenMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.player.Player;
@@ -70,12 +69,6 @@ public class OvenButtonMessage {
 
     public static void handleButtonAction(Player entity, int flag, int x, int y, int z, int zhen_y, HashMap<String, String> textstate) {
         Level world = entity.level();
-        HashMap<String, Object> guistate = OvenMenu.guistate;
-        for (Map.Entry<String, String> entry : textstate.entrySet()) {
-            String key = entry.getKey();
-            String value = entry.getValue();
-            guistate.put(key, value);
-        }
 
         // security measure to prevent arbitrary chunk generation
         if (!world.hasChunkAt(new BlockPos(x, y, z)))
