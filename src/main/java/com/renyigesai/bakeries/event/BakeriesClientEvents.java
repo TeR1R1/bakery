@@ -7,7 +7,6 @@ import com.renyigesai.bakeries.client.overlay.ILookOverlay;
 import com.renyigesai.bakeries.util.measurer.CakePartMeasurer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -19,20 +18,13 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
-import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.lwjgl.glfw.GLFW;
 
 @Mod.EventBusSubscriber(modid = BakeriesMod.MODID,value = Dist.CLIENT)
 public class BakeriesClientEvents {
-
-    private static double savedX, savedY;
-    private static boolean pending = false;
-    private static int delayTicks = 0;
 
     /**
      * 仅在客户端监听玩家注视方块事件并更新客户端 HUD 覆盖层缓存。
@@ -84,12 +76,11 @@ public class BakeriesClientEvents {
 
     @SubscribeEvent
     public static void onItemTooltip(ItemTooltipEvent event){
-        CakePartMeasurer.getClientPartsType().forEach((key, value) -> {
-            Item item = BuiltInRegistries.ITEM.get(key);
-            if (event.getItemStack().is(item)){
-                event.getToolTip().add(Component.translatable("tooltip.bakeries.cake_part",CakePartMeasurer.getPartTypeName(value)).withStyle(ChatFormatting.BLUE));
-            }
-        });
+        // 直接按物品执行 O(1) 哈希查表，避免悬停时遍历全表并重复查询注册表
+        Component tooltip = CakePartMeasurer.getClientPartTooltip(event.getItemStack().getItem());
+        if (tooltip != null) {
+            event.getToolTip().add(tooltip);
+        }
     }
 
 }

@@ -6,16 +6,23 @@
       "conditions": [
         {
           "condition": "minecraft:survives_explosion"
+        },
+        {
+          "block": "bakeries:meat_paste_pizza",
+          "condition": "minecraft:block_state_property",
+          "properties": {
+            "slice": "0"
+          }
         }
       ],
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "bakeries:soak_coffee_cut_cake_base"
+          "name": "bakeries:meat_paste_pizza"
         }
       ],
       "rolls": 1.0
     }
   ],
-  "random_sequence": "bakeries:blocks/soak_coffee_cut_cake_base"
+  "random_sequence": "bakeries:blocks/meat_paste_pizza"
 }

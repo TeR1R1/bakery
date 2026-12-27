@@ -22,7 +22,6 @@ import java.util.function.Supplier;
 
 public class OvenMenu extends AbstractContainerMenu implements Supplier<Map<Integer, Slot>> {
 
-    public final static HashMap<String, Object> guistate = new HashMap<>();
     public final Level world;
     public final Player entity;
     public int x, y, z;
@@ -56,8 +55,11 @@ public class OvenMenu extends AbstractContainerMenu implements Supplier<Map<Inte
             this.z = pos.getZ();
             access = ContainerLevelAccess.create(world, pos);
         }
-        if(pos!=null){
+        if (pos != null) {
             boundBlockEntity = this.world.getBlockEntity(pos);
+            if (boundBlockEntity != null) {
+                this.bound = true;
+            }
         }
 
         if (boundBlockEntity instanceof OvenBlockEntity oven) {
@@ -133,6 +135,7 @@ public class OvenMenu extends AbstractContainerMenu implements Supplier<Map<Inte
     @Override
     public void removed(Player pPlayer) {
         super.removed(pPlayer);
+        // 方块被破坏或区块卸载后关闭界面时避免空指针异常
         if (boundBlockEntity != null && boundBlockEntity.getLevel() != null) {
             boundBlockEntity.getLevel().blockEvent(boundBlockEntity.getBlockPos(), boundBlockEntity.getBlockState().getBlock(), 0, 1);
         }

@@ -19,7 +19,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class CakeBaseBlock extends InstanceCakeBlock implements IKnifeCutBlock {
-
+    private static final VoxelShape SHAPE = box(3.0, 0.0, 3.0, 13.0, 8.0, 13.0);
 
     public CakeBaseBlock() {
         super(5,0.4F);
@@ -27,7 +27,7 @@ public class CakeBaseBlock extends InstanceCakeBlock implements IKnifeCutBlock {
 
     @Override
     public VoxelShape getShape(BlockState pState, BlockGetter pLevel, BlockPos pPos, CollisionContext pContext) {
-        return box(3.0, 0.0, 3.0, 13.0, 8.0, 13.0);
+        return SHAPE;
     }
 
     @Override
@@ -39,34 +39,6 @@ public class CakeBaseBlock extends InstanceCakeBlock implements IKnifeCutBlock {
     public int getFoodLevelModifier() {
         return 5;
     }
-
-//    @Override
-//    public InteractionResult use(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand, BlockHitResult pHit) {
-//        if (pLevel.isClientSide) {
-//            return cutOrEat(pState, pLevel, pPos, pPlayer, pHand);
-//        }
-//
-//        return cutOrEat(pState, pLevel, pPos, pPlayer, pHand);
-//    }
-//
-//    public InteractionResult cutOrEat(BlockState pState, Level pLevel, BlockPos pPos, Player pPlayer, InteractionHand pHand){
-//        int bites = pState.getValue(BITES);
-//        ItemStack hand = pPlayer.getItemInHand(pHand);
-//        if (this.isKnifeItem(hand)){
-//            if (bites != 0){
-//                return eat(pLevel,pPos,pState,pPlayer);
-//            }
-//            cut(pLevel,pState,pPos,pPlayer,hand,pHand);
-//            return InteractionResult.SUCCESS;
-//        }
-//        if (hand.is(BakeriesItems.MASHED_TARO.get()) && hand.getCount() >= 4){
-//            pLevel.setBlock(pPos, BakeriesBlocks.TARO_CAKE.get().defaultBlockState(),3);
-//            ItemUtils.shrink(hand,4,pPlayer);
-//            return InteractionResult.SUCCESS;
-//        }
-//
-//        return eat(pLevel,pPos,pState,pPlayer);
-//    }
 
     @Override
     public Property<Integer> getSliceProperty() {

@@ -34,6 +34,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MagneticPlateBlock extends HorizontalDirectionalBlock implements EntityBlock {
+    private static final VoxelShape SHAPE_SOUTH = box(0, 0, 15, 16, 16, 16);
+    private static final VoxelShape SHAPE_NORTH = box(0, 0, 0, 16, 16, 1);
+    private static final VoxelShape SHAPE_EAST = box(15, 0, 0, 16, 16, 16);
+    private static final VoxelShape SHAPE_WEST = box(0, 0, 0, 1, 16, 16);
 
     public static BooleanProperty CONTENT;
 
@@ -47,10 +51,10 @@ public class MagneticPlateBlock extends HorizontalDirectionalBlock implements En
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
         return switch (state.getValue(FACING)) {
-            default -> box(0, 0, 15, 16, 16, 16);
-            case NORTH -> box(0, 0, 0, 16, 16, 1);
-            case EAST -> box(15, 0, 0, 16, 16, 16);
-            case WEST -> box(0, 0, 0, 1, 16, 16);
+            default -> SHAPE_SOUTH;
+            case NORTH -> SHAPE_NORTH;
+            case EAST -> SHAPE_EAST;
+            case WEST -> SHAPE_WEST;
         };
     }
 
@@ -112,8 +116,9 @@ public class MagneticPlateBlock extends HorizontalDirectionalBlock implements En
                 } else {
                     mp.setXyo0(uv);
                 }
-                mp.getItems().setStackInSlot(i, itemInHand.copy());
-                itemInHand.shrink(1);
+                // 仅存入单件物品并按玩家模式扣除，防止堆叠物品复制并兼容创造模式
+                mp.getItems().setStackInSlot(i, itemInHand.copyWithCount(1));
+                ItemUtils.shrink(itemInHand, 1, pPlayer);
                 mp.update();
                 pLevel.playSound(null,pPos, SoundEvents.METAL_PLACE, SoundSource.BLOCKS);
                 return InteractionResult.SUCCESS;

@@ -28,6 +28,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -104,8 +105,16 @@ public class OvenBlockEntity extends BaseContainerBlockEntity implements Worldly
     public float progress;
     public float progressOld;
 
+    // 为每个烤炉槽位维护独立的配方缓存查询器并复用单槽容器，避免每刻重复分配与全表遍历
+    @SuppressWarnings("unchecked")
+    private final RecipeManager.CachedCheck<Container, OvenRecipe>[] quickChecks = new RecipeManager.CachedCheck[6];
+    private final SimpleContainer recipeCheckContainer = new SimpleContainer(1);
+
     public OvenBlockEntity(BlockPos pPos, BlockState pBlockState) {
         super(BakeriesBlocks.OVEN_BLOCK_ENTITY.get(), pPos, pBlockState);
+        for (int i = 0; i < this.quickChecks.length; i++) {
+            this.quickChecks[i] = RecipeManager.createCheck(OvenRecipe.Type.INSTANCE);
+        }
     }
     public void drops() {
         SimpleContainer inventory = new SimpleContainer(itemHandler.getSlots());
@@ -169,6 +178,9 @@ public class OvenBlockEntity extends BaseContainerBlockEntity implements Worldly
         }
         if (pTag.contains("max_cooking_times", 11)) {
             int[] aint = pTag.getIntArray("max_cooking_times");
+            System.arraycopy(aint, 0, this.max_cooking_times, 0, Math.min(this.max_cooking_times.length, aint.length));
+        } else if (pTag.contains("MaxCookingTimes", 11)) {
+            int[] aint = pTag.getIntArray("MaxCookingTimes");
             System.arraycopy(aint, 0, this.max_cooking_times, 0, Math.min(this.max_cooking_times.length, aint.length));
         }
         if (pTag.contains("min_temperatures", 11)) {
@@ -367,10 +379,12 @@ public class OvenBlockEntity extends BaseContainerBlockEntity implements Worldly
         int temperature = ovenBlockEntity.temperature;
         recipe.ifPresent(ovenRecipe -> {
             ovenBlockEntity.max_cooking_times[slot] = ovenRecipe.getTime();
-            ovenBlockEntity.min_temperatures[slot] = Math.max(recipe.get().getMinTemperature(), 0);
-            ovenBlockEntity.max_temperatures[slot] = Math.min(recipe.get().getMaxTemperature(), 500);
+            ovenBlockEntity.min_temperatures[slot] = Math.max(ovenRecipe.getMinTemperature(), 0);
+            ovenBlockEntity.max_temperatures[slot] = Math.min(ovenRecipe.getMaxTemperature(), 500);
         });
-        if (ovenBlockEntity.hasRecipe(slot) && recipe.isPresent() && Math.max(ovenBlockEntity.min_temperatures[slot], 0) <= temperature) {
+        if (recipe.isPresent()
+                && recipe.get().getIngredients().get(0).test(ovenBlockEntity.itemHandler.getStackInSlot(slot))
+                && Math.max(ovenBlockEntity.min_temperatures[slot], 0) <= temperature) {
 
 
             if (!world.isClientSide()) {
@@ -385,7 +399,7 @@ public class OvenBlockEntity extends BaseContainerBlockEntity implements Worldly
                         if (!recipe.get().isPresentPerfect() || temperature != recipe.get().getPerfectTemperature()){
                             perfect = false;
                         }
-                        ovenBlockEntity.craftItem(ovenBlockEntity, slot, perfect);
+                        ovenBlockEntity.craftItem(ovenBlockEntity, slot, perfect, recipe.get());
                     } else {
                         ovenBlockEntity.itemHandler.setStackInSlot(slot, new ItemStack(Items.CHARCOAL, 1));
                     }
@@ -422,19 +436,16 @@ public class OvenBlockEntity extends BaseContainerBlockEntity implements Worldly
         ovenBlockEntity.min_temperatures[slot] = 0;
         ovenBlockEntity.max_temperatures[slot] = 0;
     }
-    private void craftItem(OvenBlockEntity ovenBlockEntity, int slot, boolean perfect) {
+    private void craftItem(OvenBlockEntity ovenBlockEntity, int slot, boolean perfect, OvenRecipe recipe) {
         updateBlock(ovenBlockEntity);
-        Optional<OvenRecipe> recipe = getCurrentRecipe(slot);
-        if (recipe.isPresent()) {
-            ItemStack result = recipe.get().getResultItem(null);
-            ItemStack takeItem = new ItemStack(result.getItem(), result.getCount());
-            takeItem = craftMooncake(ovenBlockEntity,slot,recipe.get(),takeItem);
-            if (perfect){
-                takeItem.getOrCreateTag().putBoolean("perfect", true);
-            }
-            this.itemHandler.setStackInSlot(slot, takeItem);
-            updateBlock(ovenBlockEntity);
+        ItemStack result = recipe.getResultItem(null);
+        ItemStack takeItem = new ItemStack(result.getItem(), result.getCount());
+        takeItem = craftMooncake(ovenBlockEntity, slot, recipe, takeItem);
+        if (perfect) {
+            takeItem.getOrCreateTag().putBoolean("perfect", true);
         }
+        this.itemHandler.setStackInSlot(slot, takeItem);
+        updateBlock(ovenBlockEntity);
     }
 
     private ItemStack craftMooncake(OvenBlockEntity oven, int slot,OvenRecipe recipe,ItemStack old){
@@ -452,7 +463,17 @@ public class OvenBlockEntity extends BaseContainerBlockEntity implements Worldly
     }
 
     public Optional<OvenRecipe> getCurrentRecipe(int slot) {
-        return this.level.getRecipeManager().getRecipeFor(OvenRecipe.Type.INSTANCE, new SimpleContainer(this.itemHandler.getStackInSlot(slot)), level);
+        if (this.level == null || slot < 0 || slot >= this.quickChecks.length) {
+            return Optional.empty();
+        }
+        ItemStack stack = this.itemHandler.getStackInSlot(slot);
+        if (stack.isEmpty()) {
+            return Optional.empty();
+        }
+        this.recipeCheckContainer.setItem(0, stack);
+        Optional<OvenRecipe> recipe = this.quickChecks[slot].getRecipeFor(this.recipeCheckContainer, this.level);
+        this.recipeCheckContainer.setItem(0, ItemStack.EMPTY);
+        return recipe;
     }
 
 
@@ -489,17 +510,29 @@ public class OvenBlockEntity extends BaseContainerBlockEntity implements Worldly
         return takeItem(this.itemHandler, pSlot);
     }
     public static ItemStack takeItem(ItemStackHandler itemHandler, int pSlot) {
-        return pSlot >= 0 && pSlot < itemHandler.getSlots() ? itemHandler.insertItem(pSlot, ItemStack.EMPTY, false) : ItemStack.EMPTY;
+        if (pSlot < 0 || pSlot >= itemHandler.getSlots()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = itemHandler.getStackInSlot(pSlot);
+        if (stack.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        itemHandler.setStackInSlot(pSlot, ItemStack.EMPTY);
+        return stack;
     }
     @Override
     public void setItem(int pSlot, ItemStack pStack) {
+        if (pSlot < 0 || pSlot >= this.itemHandler.getSlots()) {
+            return;
+        }
         ItemStack itemstack = this.itemHandler.getStackInSlot(pSlot);
-        boolean flag = !pStack.isEmpty() && ItemStack.isSameItemSameTags(itemstack, pStack);
-        this.itemHandler.insertItem(pSlot,pStack, false);
+        boolean isSame = (itemstack.isEmpty() && pStack.isEmpty())
+                || (!pStack.isEmpty() && ItemStack.isSameItemSameTags(itemstack, pStack) && itemstack.getCount() == pStack.getCount());
         if (pStack.getCount() > this.getMaxStackSize()) {
             pStack.setCount(this.getMaxStackSize());
         }
-        if (pSlot == 0 && !flag) {
+        this.itemHandler.setStackInSlot(pSlot, pStack);
+        if (!isSame) {
             this.setChanged();
         }
     }
