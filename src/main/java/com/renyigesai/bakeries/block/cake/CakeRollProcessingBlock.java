@@ -12,7 +12,6 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -54,10 +53,8 @@ public class CakeRollProcessingBlock extends BaseEntityBlock {
                 BlockEntity blockEntity = pLevel.getBlockEntity(pPos);
                 if (blockEntity instanceof CakeRollProcessingBlockEntity cake){
                     summonCakeRollItem(cake,pLevel,pPos.getX() + 0.5,pPos.getY() + 0.5,pPos.getZ() + 0.5,new Vec3(0.0,0.0,0.0));
-                    // 收获成品前清空内部槽位，防止紧随的 removeBlock 触发 onRemove 重复掉落食材
-                    for (int i = 0; i < cake.inventory.getSlots(); i++) {
-                        cake.inventory.setStackInSlot(i, ItemStack.EMPTY);
-                    }
+                    // 成品已序列化并生成，先清空槽位再移除方块，防止触发 onRemove 重复掉落食材
+                    clearInventory(cake);
                 }
                 pLevel.removeBlock(pPos,false);
                 return InteractionResult.SUCCESS;
@@ -74,6 +71,7 @@ public class CakeRollProcessingBlock extends BaseEntityBlock {
         if (blockEntity instanceof CakeRollProcessingBlockEntity cake){
             flag = (!hand.is(ItemTags.create(new ResourceLocation("bakeries","not_cake_roll_ingredients"))) && hand.getItem().isEdible() && !(hand.getItem() instanceof BlockItem) && !hand.hasCraftingRemainingItem() && !hand.is(BakeriesItems.CAKE_ROLL.get()));
             if (flag){
+                // 仅存入单个食材副本，避免手持整组物品时在库存内记录整组数量导致破坏刷物
                 boolean trigger = cake.addItem(hand.copyWithCount(1));
                 if (trigger){
                     if (!pPlayer.getAbilities().instabuild){
@@ -85,24 +83,6 @@ public class CakeRollProcessingBlock extends BaseEntityBlock {
             }
         }
         return super.use(pState, pLevel, pPos, pPlayer, pHand, pHit);
-    }
-
-    @Override
-    public void onRemove(BlockState pState, Level pLevel, BlockPos pPos, BlockState pNewState, boolean pIsMoving) {
-        // 仅在方块类型变更时掉落食材，避免卷起状态切换误触发掉落
-        if (pState.getBlock() != pNewState.getBlock()) {
-            BlockEntity blockEntity = pLevel.getBlockEntity(pPos);
-            if (blockEntity instanceof CakeRollProcessingBlockEntity cake) {
-                int slots = cake.inventory.getSlots();
-                SimpleContainer container = new SimpleContainer(slots);
-                for (int i = 0; i < slots; i++) {
-                    container.setItem(i, cake.inventory.getStackInSlot(i));
-                }
-                Containers.dropContents(pLevel, pPos, container);
-                pLevel.updateNeighbourForOutputSignal(pPos, this);
-            }
-            super.onRemove(pState, pLevel, pPos, pNewState, pIsMoving);
-        }
     }
 
     @Override
@@ -124,6 +104,38 @@ public class CakeRollProcessingBlock extends BaseEntityBlock {
             CakeRollItem.setName(roll);
         }
         ItemUtils.spawnItemEntity(level,roll,x,y,z,vec3);
+    }
+
+    /**
+     * 清空蛋糕卷加工方块实体中的全部食材槽位。
+     */
+    private void clearInventory(CakeRollProcessingBlockEntity blockEntity) {
+        ItemStackHandler inventory = blockEntity.getInventory();
+        for (int i = 0; i < inventory.getSlots(); i++) {
+            inventory.setStackInSlot(i, ItemStack.EMPTY);
+        }
+        blockEntity.setChanged();
+    }
+
+    @Override
+    public void onRemove(BlockState pState, Level pLevel, BlockPos pPos, BlockState pNewState, boolean pMovedByPiston) {
+        if (!pState.is(pNewState.getBlock())) {
+            if (!pLevel.isClientSide) {
+                BlockEntity blockEntity = pLevel.getBlockEntity(pPos);
+                if (blockEntity instanceof CakeRollProcessingBlockEntity cake) {
+                    ItemStackHandler inventory = cake.getInventory();
+                    for (int i = 0; i < inventory.getSlots(); i++) {
+                        ItemStack stack = inventory.getStackInSlot(i);
+                        if (!stack.isEmpty()) {
+                            // 按单个食材掉落，兼容旧存档中可能残留的非 1 堆叠数量并防止刷物
+                            Containers.dropItemStack(pLevel, pPos.getX(), pPos.getY(), pPos.getZ(), stack.copyWithCount(1));
+                        }
+                    }
+                    pLevel.updateNeighbourForOutputSignal(pPos, this);
+                }
+            }
+            super.onRemove(pState, pLevel, pPos, pNewState, pMovedByPiston);
+        }
     }
 
     @Nullable
