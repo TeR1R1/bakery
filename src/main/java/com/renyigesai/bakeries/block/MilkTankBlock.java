@@ -2,6 +2,7 @@ package com.renyigesai.bakeries.block;
 
 import com.renyigesai.bakeries.util.ItemUtils;
 import com.renyigesai.bakeries.init.BakeriesBlocks;
+import com.renyigesai.bakeries.init.BakeriesItemTag;
 import com.renyigesai.bakeries.init.BakeriesItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -45,7 +46,7 @@ public class MilkTankBlock extends TankBlock {
             return ladleOut(pLevel,pPos,pState,pPlayer,pHand);
         } else if (hand.is(BakeriesItems.BOTTLE_MILK.get())) {
             return fillMilk(pLevel,pPos,pState,pPlayer,pHand);
-        } else if (hand.is(ItemTags.create(new ResourceLocation("forge","salt")))) {
+        } else if (hand.is(BakeriesItemTag.FORGE_SALT)) {
             return fillSalt(pLevel,pPos,pState,pPlayer,pHand);
         }
         return super.use(pState, pLevel, pPos, pPlayer, pHand, pHit);
@@ -77,13 +78,14 @@ public class MilkTankBlock extends TankBlock {
     public static InteractionResult fillSalt(Level level, BlockPos pos, BlockState state, Player playerIn,InteractionHand pHand){
         ItemStack handStack = playerIn.getItemInHand(pHand);
         int milk = state.getValue(MILK);
-        if (milk == 3) {
-            level.setBlock(pos, state.setValue(SALT, true), 0);
-            handStack.shrink(1);
+        // 仅在满奶且尚未加盐时消耗 1 份盐，并以标志位 3 同步方块状态
+        if (milk == 3 && !state.getValue(SALT)) {
+            level.setBlock(pos, state.setValue(SALT, true), 3);
             ItemUtils.shrink(handStack,1,playerIn);
             level.playSound(null, pos, SoundEvents.BUCKET_EMPTY, SoundSource.PLAYERS, 0.8F, 0.8F);
+            return InteractionResult.SUCCESS;
         }
-        return InteractionResult.SUCCESS;
+        return InteractionResult.PASS;
     }
 
     @Override

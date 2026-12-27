@@ -11,11 +11,11 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "bakeries:cut_cake_base"
+          "name": "bakeries:baysalt_frame"
         }
       ],
       "rolls": 1.0
     }
   ],
-  "random_sequence": "bakeries:blocks/cut_cake_base"
+  "random_sequence": "bakeries:blocks/baysalt_frame"
 }

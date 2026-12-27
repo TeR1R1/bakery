@@ -2,6 +2,7 @@ package com.renyigesai.bakeries.block.pizza;
 
 import com.renyigesai.bakeries.block.blender.BlenderBlockEntity;
 import com.renyigesai.bakeries.init.BakeriesBlocks;
+import com.renyigesai.bakeries.init.BakeriesItemTag;
 import com.renyigesai.bakeries.init.BakeriesParticleTypes;
 import com.renyigesai.bakeries.item.StoneKilnShovelItem;
 import net.minecraft.core.BlockPos;
@@ -63,6 +64,10 @@ public class PizzaFlatbreadBlock extends BaseEntityBlock {
         PizzaFlatbreadBlockEntity pizza = (PizzaFlatbreadBlockEntity) blockEntity;
         if (pizza.isSynthesis()){
             if (itemInHand.getItem() instanceof StoneKilnShovelItem shovelItem){
+                // 铲子已有物品时拒绝铲起，避免直接清空并吞毁披萨
+                if (!shovelItem.isEmpty(itemInHand)) {
+                    return InteractionResult.PASS;
+                }
                 shovelItem.addItem(itemInHand,pizza.getSynthesisItem());
                 pizza.removeItems();
                 pLevel.removeBlock(pPos,false);
@@ -78,7 +83,7 @@ public class PizzaFlatbreadBlock extends BaseEntityBlock {
         }
 
         if (!pState.getValue(SAUCE)){
-            if (itemInHand.is(ItemTags.create(new ResourceLocation("forge", "crops/tomato")))){
+            if (itemInHand.is(BakeriesItemTag.FORGE_CROPS_TOMATO)){
                 pLevel.scheduleTick(pPos, this, 8);
                 if (!pPlayer.getAbilities().instabuild){
                     itemInHand.shrink(1);
@@ -92,9 +97,10 @@ public class PizzaFlatbreadBlock extends BaseEntityBlock {
         }
         boolean flag = false;
         boolean isCheese = false;
-            if (itemInHand.is(ItemTags.create(new ResourceLocation("forge", "cheese")))){
+            if (itemInHand.is(BakeriesItemTag.FORGE_CHEESE)){
                 if (pizza.getCheeses().getStackInSlot(0).isEmpty()){
-                    pizza.getCheeses().setStackInSlot(0,itemInHand.copy());
+                    // 仅存入单件芝士，与主手单次扣除数量保持一致
+                    pizza.getCheeses().setStackInSlot(0, itemInHand.copyWithCount(1));
                     pizza.updateBlock();
                     flag = true;
                     isCheese = true;

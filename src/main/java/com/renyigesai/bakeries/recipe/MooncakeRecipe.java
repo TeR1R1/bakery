@@ -1,6 +1,7 @@
 package com.renyigesai.bakeries.recipe;
 
 import com.google.gson.JsonObject;
+import com.renyigesai.bakeries.init.BakeriesItemTag;
 import com.renyigesai.bakeries.init.BakeriesItems;
 import com.renyigesai.bakeries.init.BakeriesRecipeSerializers;
 import com.renyigesai.bakeries.item.MooncakeItem;
@@ -49,17 +50,23 @@ public class MooncakeRecipe implements CraftingRecipe {
             ItemStack input = craftingContainer.getItem(slot);
             if (input.is(BakeriesItems.ROUND_MOULD.get())){
                 mould ++;
-            } else if (input.is(TagKey.create(Registries.ITEM,new ResourceLocation("forge","flour")))) {
+            } else if (input.is(BakeriesItemTag.FORGE_FLOUR)) {
                 flour ++;
             } else if (input.is(Items.HONEY_BOTTLE)) {
                 sugar ++;
             }else {
+                if (input.isEmpty()) {
+                    continue;
+                }
                 if (input.getFoodProperties(null) != null && !input.is(BakeriesItems.MOONCAKE.get())){
                     if (input.getCount() == 1){
                         food ++;
                     }else {
                         return false;
                     }
+                } else {
+                    // 拒绝无关非食物物品与月饼本身，防止合成时被错误吞噬
+                    return false;
                 }
             }
         }
@@ -69,8 +76,6 @@ public class MooncakeRecipe implements CraftingRecipe {
     @Override
     public ItemStack assemble(CraftingContainer container, RegistryAccess registryAccess) {
         List<Item> inputs = new ArrayList<>();
-        Ingredient flourTag = Ingredient.of(
-                TagKey.create(Registries.ITEM, new ResourceLocation("forge", "flour")));
 
         for (int slot = 0; slot < container.getContainerSize(); slot++) {
             ItemStack input = container.getItem(slot);
@@ -82,7 +87,7 @@ public class MooncakeRecipe implements CraftingRecipe {
             if (input.is(BakeriesItems.ROUND_MOULD.get())){
                 continue;
             }
-            if (flourTag.test(input)){
+            if (input.is(BakeriesItemTag.FORGE_FLOUR)){
                 continue;
             }
             if (input.is(Items.HONEY_BOTTLE)){
@@ -123,7 +128,7 @@ public class MooncakeRecipe implements CraftingRecipe {
     public @NotNull NonNullList<Ingredient> getIngredients(){
         NonNullList<Ingredient> ingredients = NonNullList.create();
         ingredients.add(Ingredient.of(BakeriesItems.ROUND_MOULD.get()));
-        ingredients.add(Ingredient.of(TagKey.create(Registries.ITEM, new ResourceLocation("forge", "flour"))));
+        ingredients.add(Ingredient.of(BakeriesItemTag.FORGE_FLOUR));
         ingredients.add(Ingredient.of(Items.HONEY_BOTTLE));
         return ingredients;
     }

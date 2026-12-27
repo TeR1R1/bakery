@@ -7,9 +7,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.util.Mth;
+import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmokingRecipe;
 import net.minecraft.world.level.Level;
@@ -50,6 +52,11 @@ public class StoneKilnBlockEntity extends BlockEntity {
     public float progress;
     public float progressOld;
     private StoneKilnBlockEntity.AnimationStatus animationStatus = AnimationStatus.STOP;
+
+    // 石窑与烟熏配方缓存查询器及复用单槽容器，避免每刻重复分配容器与全表遍历
+    private final RecipeManager.CachedCheck<SimpleContainer, StoneKilnRecipe> stoneKilnQuickCheck = RecipeManager.createCheck(StoneKilnRecipe.Type.INSTANCE);
+    private final RecipeManager.CachedCheck<Container, SmokingRecipe> smokingQuickCheck = RecipeManager.createCheck(RecipeType.SMOKING);
+    private final SimpleContainer recipeCheckContainer = new SimpleContainer(1);
 
     public StoneKilnBlockEntity(BlockPos pPos, BlockState pBlockState) {
         super(BakeriesBlocks.STONE_KILN_ENTITY.get(), pPos, pBlockState);
@@ -192,6 +199,12 @@ public class StoneKilnBlockEntity extends BlockEntity {
 
         isTurnOver = tag.getBoolean("IsTurnOver");
         size = tag.getFloat("Size");
+        if (tag.contains("NextStage")) {
+            nextStage = tag.getInt("NextStage");
+        } else {
+            // 兼容旧存档缺失 NextStage 键的情况，按翻面状态推导恢复
+            nextStage = isTurnOver ? turnOver + 1 : turnOver;
+        }
     }
 
     @Override
@@ -203,6 +216,7 @@ public class StoneKilnBlockEntity extends BlockEntity {
         tag.putIntArray("TurnOver",new int[]{turnOver,maxTurnOver});
         tag.putBoolean("IsTurnOver", isTurnOver);
         tag.putFloat("Size", size);
+        tag.putInt("NextStage", nextStage);
     }
 
     public void initialize(){
@@ -258,13 +272,17 @@ public class StoneKilnBlockEntity extends BlockEntity {
     }
 
     public Optional<StoneKilnRecipe> getCurrentRecipe() {
-        SimpleContainer inventory = new SimpleContainer(1);
-        inventory.setItem(0, this.inventory.getStackInSlot(0));
-        if (level == null) {
+        if (this.level == null) {
             return Optional.empty();
         }
-        return level.getRecipeManager()
-                .getRecipeFor(StoneKilnRecipe.Type.INSTANCE, inventory, level);
+        ItemStack stack = this.inventory.getStackInSlot(0);
+        if (stack.isEmpty()) {
+            return Optional.empty();
+        }
+        this.recipeCheckContainer.setItem(0, stack);
+        Optional<StoneKilnRecipe> recipe = this.stoneKilnQuickCheck.getRecipeFor(this.recipeCheckContainer, this.level);
+        this.recipeCheckContainer.setItem(0, ItemStack.EMPTY);
+        return recipe;
     }
 
     public void startTurnOver(){
@@ -275,13 +293,17 @@ public class StoneKilnBlockEntity extends BlockEntity {
     }
 
     public Optional<SmokingRecipe> getSmokerRecipe() {
-        SimpleContainer inventory = new SimpleContainer(1);
-        inventory.setItem(0, this.inventory.getStackInSlot(0));
-        if (level == null) {
+        if (this.level == null) {
             return Optional.empty();
         }
-        return level.getRecipeManager()
-                .getRecipeFor(RecipeType.SMOKING, inventory, level);
+        ItemStack stack = this.inventory.getStackInSlot(0);
+        if (stack.isEmpty()) {
+            return Optional.empty();
+        }
+        this.recipeCheckContainer.setItem(0, stack);
+        Optional<SmokingRecipe> recipe = this.smokingQuickCheck.getRecipeFor(this.recipeCheckContainer, this.level);
+        this.recipeCheckContainer.setItem(0, ItemStack.EMPTY);
+        return recipe;
     }
 
     private void cookingTick(){
