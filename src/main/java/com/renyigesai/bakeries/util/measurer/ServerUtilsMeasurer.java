@@ -26,7 +26,7 @@ public class ServerUtilsMeasurer implements IUtilsMeasurer {
                 return length - 1;
             }
         }
-        return maxLength;
+        return string.length();
     }
 
     @Override
