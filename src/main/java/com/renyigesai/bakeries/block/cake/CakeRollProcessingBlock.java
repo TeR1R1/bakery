@@ -9,8 +9,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -52,6 +54,10 @@ public class CakeRollProcessingBlock extends BaseEntityBlock {
                 BlockEntity blockEntity = pLevel.getBlockEntity(pPos);
                 if (blockEntity instanceof CakeRollProcessingBlockEntity cake){
                     summonCakeRollItem(cake,pLevel,pPos.getX() + 0.5,pPos.getY() + 0.5,pPos.getZ() + 0.5,new Vec3(0.0,0.0,0.0));
+                    // 收获成品前清空内部槽位，防止紧随的 removeBlock 触发 onRemove 重复掉落食材
+                    for (int i = 0; i < cake.inventory.getSlots(); i++) {
+                        cake.inventory.setStackInSlot(i, ItemStack.EMPTY);
+                    }
                 }
                 pLevel.removeBlock(pPos,false);
                 return InteractionResult.SUCCESS;
@@ -59,12 +65,16 @@ public class CakeRollProcessingBlock extends BaseEntityBlock {
             pLevel.setBlock(pPos,pState.setValue(ROLL,true),3);
             return InteractionResult.SUCCESS;
         }
+        // 已卷起后不再允许继续放入或消耗食材
+        if (pState.getValue(ROLL)) {
+            return super.use(pState, pLevel, pPos, pPlayer, pHand, pHit);
+        }
         boolean flag;
         BlockEntity blockEntity = pLevel.getBlockEntity(pPos);
         if (blockEntity instanceof CakeRollProcessingBlockEntity cake){
             flag = (!hand.is(ItemTags.create(new ResourceLocation("bakeries","not_cake_roll_ingredients"))) && hand.getItem().isEdible() && !(hand.getItem() instanceof BlockItem) && !hand.hasCraftingRemainingItem() && !hand.is(BakeriesItems.CAKE_ROLL.get()));
             if (flag){
-                boolean trigger = cake.addItem(hand);
+                boolean trigger = cake.addItem(hand.copyWithCount(1));
                 if (trigger){
                     if (!pPlayer.getAbilities().instabuild){
                         hand.shrink(1);
@@ -75,6 +85,24 @@ public class CakeRollProcessingBlock extends BaseEntityBlock {
             }
         }
         return super.use(pState, pLevel, pPos, pPlayer, pHand, pHit);
+    }
+
+    @Override
+    public void onRemove(BlockState pState, Level pLevel, BlockPos pPos, BlockState pNewState, boolean pIsMoving) {
+        // 仅在方块类型变更时掉落食材，避免卷起状态切换误触发掉落
+        if (pState.getBlock() != pNewState.getBlock()) {
+            BlockEntity blockEntity = pLevel.getBlockEntity(pPos);
+            if (blockEntity instanceof CakeRollProcessingBlockEntity cake) {
+                int slots = cake.inventory.getSlots();
+                SimpleContainer container = new SimpleContainer(slots);
+                for (int i = 0; i < slots; i++) {
+                    container.setItem(i, cake.inventory.getStackInSlot(i));
+                }
+                Containers.dropContents(pLevel, pPos, container);
+                pLevel.updateNeighbourForOutputSignal(pPos, this);
+            }
+            super.onRemove(pState, pLevel, pPos, pNewState, pIsMoving);
+        }
     }
 
     @Override
