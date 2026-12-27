@@ -162,17 +162,33 @@ public class StoneKilnBlockEntity extends BlockEntity {
             inventory.deserializeNBT(tag.getCompound("Inventory"));
         }
 
+        // 读取数组前校验长度至少为 2，缺键或截断 NBT 时回退为默认值 0
         int[] cookingTimes = tag.getIntArray("CookingTime");
-        cookingTime = cookingTimes.length > 0 ? cookingTimes[0] : 0;
-        maxCookingTime = cookingTimes.length > 1 ? cookingTimes[1] : 0;
+        if (cookingTimes.length >= 2) {
+            cookingTime = cookingTimes[0];
+            maxCookingTime = cookingTimes[1];
+        } else {
+            cookingTime = 0;
+            maxCookingTime = 0;
+        }
 
         int[] stageCookingTimes = tag.getIntArray("StageCookingTime");
-        stageCookingTime = stageCookingTimes.length > 0 ? stageCookingTimes[0] : 0;
-        maxStageCookingTime = stageCookingTimes.length > 1 ? stageCookingTimes[1] : 0;
+        if (stageCookingTimes.length >= 2) {
+            stageCookingTime = stageCookingTimes[0];
+            maxStageCookingTime = stageCookingTimes[1];
+        } else {
+            stageCookingTime = 0;
+            maxStageCookingTime = 0;
+        }
 
         int[] turnOvers = tag.getIntArray("TurnOver");
-        turnOver = turnOvers.length > 0 ? turnOvers[0] : 0;
-        maxTurnOver = turnOvers.length > 1 ? turnOvers[1] : 0;
+        if (turnOvers.length >= 2) {
+            turnOver = turnOvers[0];
+            maxTurnOver = turnOvers[1];
+        } else {
+            turnOver = 0;
+            maxTurnOver = 0;
+        }
 
         isTurnOver = tag.getBoolean("IsTurnOver");
         size = tag.getFloat("Size");
